@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioQuant AI Assistant</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --bg-soft: #0d1b2f;
+      --panel: rgba(255, 255, 255, 0.08);
+      --panel-strong: rgba(255, 255, 255, 0.13);
+      --text: #eef6ff;
+      --muted: #a9b8ca;
+      --line: rgba(255,255,255,0.14);
+      --accent: #7dd3fc;
+      --accent-2: #a78bfa;
+      --success: #86efac;
+      --warning: #fde68a;
+      --danger: #fca5a5;
+      --shadow: 0 24px 70px rgba(0,0,0,0.35);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(125,211,252,0.25), transparent 28%),
+        radial-gradient(circle at 85% 5%, rgba(167,139,250,0.28), transparent 26%),
+        linear-gradient(135deg, #07111f 0%, #101827 50%, #13233a 100%);
+    }
+
+    a { color: inherit; }
+
+    .app-shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 36px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .logo {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 14px 30px rgba(125,211,252,0.22);
+      color: #06111f;
+      font-size: 22px;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill-link, .pill {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.07);
+      color: var(--text);
+      text-decoration: none;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      backdrop-filter: blur(12px);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .hero-card, .chat-card, .info-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .hero-card {
+      padding: 34px;
+      min-height: 380px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      inset: auto -80px -120px auto;
+      width: 280px;
+      height: 280px;
+      border-radius: 999px;
+      background: rgba(125,211,252,0.14);
+      filter: blur(2px);
+    }
+
+    .eyebrow {
+      width: fit-content;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: #dff7ff;
+      background: rgba(125,211,252,0.11);
+      border: 1px solid rgba(125,211,252,0.25);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 18px 0 14px;
+      max-width: 780px;
+      font-size: clamp(36px, 6vw, 68px);
+      line-height: 0.96;
+      letter-spacing: -0.07em;
+    }
+
+    .subtitle {
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.7;
+      margin: 0;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 28px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .metric {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--line);
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chat-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      min-height: 640px;
+    }
+
+    .chat-header {
+      padding: 10px 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .chat-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: rgba(125,211,252,0.16);
+      border: 1px solid rgba(125,211,252,0.3);
+    }
+
+    .chat-title strong { display: block; }
+    .chat-title span { color: var(--muted); font-size: 13px; }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      background: var(--success);
+      box-shadow: 0 0 0 6px rgba(134,239,172,0.12);
+    }
+
+    .chat-log {
+      flex: 1;
+      padding: 18px 6px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 430px;
+    }
+
+    .message {
+      max-width: 88%;
+      padding: 14px 16px;
+      border-radius: 18px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      border: 1px solid var(--line);
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(125,211,252,0.23), rgba(167,139,250,0.20));
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .message.system {
+      align-self: center;
+      max-width: 100%;
+      background: rgba(253,230,138,0.10);
+      color: #fff6c7;
+      font-size: 14px;
+    }
+
+    .prompt-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    textarea {
+      width: 100%;
+      resize: none;
+      min-height: 58px;
+      max-height: 140px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.09);
+      color: var(--text);
+      padding: 14px 16px;
+      font: inherit;
+      outline: none;
+    }
+
+    textarea::placeholder { color: #7f8fa3; }
+
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 0 22px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06111f;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .quick-prompts button {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 22px;
+      margin-top: 22px;
+    }
+
+    .info-card { padding: 24px; }
+    .info-card h2 { margin: 0 0 10px; letter-spacing: -0.04em; }
+    .info-card p { color: var(--muted); line-height: 1.65; margin: 0 0 14px; }
+
+    .flow {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .flow-step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .number {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: rgba(125,211,252,0.15);
+      color: #dff7ff;
+      font-weight: 800;
+    }
+
+    .source-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .source-card {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .source-card strong { display: block; margin-bottom: 6px; }
+    .source-card small { color: var(--muted); display: block; margin-bottom: 8px; }
+    .source-card p { margin: 0; font-size: 14px; }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .status-item {
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .status-item span {
+      color: var(--muted);
+      font-size: 12px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .ok { color: var(--success); font-weight: 800; }
+    .warn { color: var(--warning); font-weight: 800; }
+
+    .footer-note {
+      color: var(--muted);
+      text-align: center;
+      margin-top: 24px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      .hero, .grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr; }
+      .chat-card { min-height: 560px; }
+    }
+
+    @media (max-width: 620px) {
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .prompt-form { grid-template-columns: 1fr; }
+      button { min-height: 48px; }
+      .message { max-width: 100%; }
+      .status-grid { grid-template-columns: 1fr; }
+      .hero-card { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <nav class="topbar">
+      <div class="brand">
+        <div class="logo">β</div>
+        <div>
+          <div>BioQuant AI Assistant</div>
+          <small class="muted">Capstone partial delivery</small>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <a class="pill-link" href="/docs" target="_blank" rel="noreferrer">Swagger / API Docs</a>
+        <span class="pill">Domínio: Quantitative Biology</span>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="hero-card">
+        <div>
+          <div class="eyebrow">API + Front-end + Knowledge Base</div>
+          <h1>Chatbot especializado para explorar biologia quantitativa.</h1>
+          <p class="subtitle">
+            Protótipo funcional para a entrega parcial: o usuário digita uma pergunta,
+            a API consulta documentos do domínio e retorna uma resposta com fontes recuperadas.
+          </p>
+        </div>
+        <div class="metrics">
+          <div class="metric"><strong>20+</strong><span>PDFs do domínio mantidos</span></div>
+          <div class="metric"><strong>RAG</strong><span>Busca semântica reaproveitada</span></div>
+          <div class="metric"><strong>/api/chat</strong><span>Endpoint principal</span></div>
+        </div>
+      </div>
+
+      <div class="chat-card" aria-label="Chatbot">
+        <div class="chat-header">
+          <div class="chat-title">
+            <div class="avatar">AI</div>
+            <div>
+              <strong>Domain Assistant</strong>
+              <span>Responde apenas sobre Quantitative Biology</span>
+            </div>
+          </div>
+          <div class="status-dot" title="API online"></div>
+        </div>
+
+        <div id="chat-log" class="chat-log">
+          <div class="message system">
+            Pergunte sobre modelagem matemática, epidemias, genômica, ecologia,
+            fluxos biológicos ou outros temas de Quantitative Biology.
+          </div>
+          <div class="message bot">
+            Olá! Eu sou um protótipo de assistente de domínio. Nesta etapa parcial,
+            recupero trechos dos documentos e monto uma resposta simulada baseada neles.
+          </div>
+        </div>
+
+        <form id="prompt-form" class="prompt-form">
+          <textarea id="prompt" maxlength="1200" placeholder="Ex.: How do mathematical models support epidemic dynamics in biological populations?"></textarea>
+          <button id="send-button" type="submit">Enviar</button>
+        </form>
+
+        <div class="quick-prompts">
+          <button type="button" data-prompt="How can mathematical models explain epidemic dynamics in biological populations?">Epidemic dynamics</button>
+          <button type="button" data-prompt="What is the role of quantitative methods in genome architecture studies?">Genome architecture</button>
+          <button type="button" data-prompt="How can data about leaf temperature and CO2 fluxes support biological modeling?">Leaf temperature + CO2</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="info-card">
+        <h2>Fluxo da entrega parcial</h2>
+        <p>O foco agora é demonstrar uma aplicação web funcionando de ponta a ponta.</p>
+        <div class="flow">
+          <div class="flow-step"><div class="number">1</div><div><strong>Prompt no front</strong><br><span class="muted">Usuário pergunta pela interface web, sem CLI.</span></div></div>
+          <div class="flow-step"><div class="number">2</div><div><strong>API FastAPI</strong><br><span class="muted">Endpoint POST /api/chat recebe e valida a entrada.</span></div></div>
+          <div class="flow-step"><div class="number">3</div><div><strong>Busca semântica</strong><br><span class="muted">ChromaDB recupera trechos dos PDFs do domínio.</span></div></div>
+          <div class="flow-step"><div class="number">4</div><div><strong>Resposta parcial</strong><br><span class="muted">Resposta simulada com fontes; Gemini entra na próxima fase.</span></div></div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <h2>Fontes recuperadas</h2>
+        <p id="source-help">Depois de enviar uma pergunta, os documentos usados aparecerão aqui.</p>
+        <div id="sources" class="source-list"></div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="info-card">
+        <h2>Status do sistema</h2>
+        <p>Indicadores simples para mostrar que a base e os arquivos processados existem.</p>
+        <div id="status-grid" class="status-grid"></div>
+      </div>
+
+      <div class="info-card">
+        <h2>O que fica para a entrega final</h2>
+        <p>
+          A análise de clusters, execução de pipeline pelo front, relatórios completos,
+          avaliação avançada e integração real com Gemini ficaram fora da tela principal
+          desta etapa para manter o escopo claro e evitar distrações na avaliação parcial.
+        </p>
+        <p>
+          Esses recursos continuam reaproveitáveis no código, mas devem ser tratados como
+          evolução da solução, não como fluxo principal desta entrega.
+        </p>
+      </div>
+    </section>
+
+    <p class="footer-note">BioQuant AI Assistant - Entrega parcial Capstone - Front-end web + API + resposta baseada em domínio</p>
+  </main>
+
+  <script>
+    const chatLog = document.getElementById("chat-log");
+    const form = document.getElementById("prompt-form");
+    const promptInput = document.getElementById("prompt");
+    const sendButton = document.getElementById("send-button");
+    const sourcesContainer = document.getElementById("sources");
+    const sourceHelp = document.getElementById("source-help");
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function addMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `message ${role}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return div;
+    }
+
+    function renderSources(sources) {
+      if (!sources || sources.length === 0) {
+        sourceHelp.textContent = "Nenhuma fonte foi usada nesta resposta.";
+        sourcesContainer.innerHTML = "";
+        return;
+      }
+
+      sourceHelp.textContent = "A resposta foi montada usando estes documentos recuperados:";
+      sourcesContainer.innerHTML = sources.map((source, index) => `
+        <article class="source-card">
+          <strong>${index + 1}. ${escapeHtml(source.title)}</strong>
+          <small>doc_id: ${escapeHtml(source.doc_id || "-")} | chunk: ${escapeHtml(source.chunk_index || "-")}</small>
+          <p>${escapeHtml(source.text_preview || "")}</p>
+        </article>
+      `).join("");
+    }
+
+    async function sendPrompt(prompt) {
+      addMessage("user", prompt);
+      const loading = addMessage("bot", "Consultando a base de Quantitative Biology...");
+      sendButton.disabled = true;
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, top_k: 4 })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Falha ao consultar a API.");
+        }
+
+        loading.textContent = data.answer || "Resposta vazia.";
+        renderSources(data.sources || []);
+      } catch (error) {
+        loading.textContent = `Erro: ${error.message || error}`;
+        renderSources([]);
+      } finally {
+        sendButton.disabled = false;
+        promptInput.focus();
+      }
+    }
+
+    async function loadStatus() {
+      const grid = document.getElementById("status-grid");
+      try {
+        const response = await fetch("/api/system/status");
+        const data = await response.json();
+
+        const items = [
+          ["ChromaDB storage", data.storage_exists],
+          ["Chunks processados", data.documents_chunks?.exists],
+          ["Chunks auditados", data.audited_chunks?.exists],
+          ["Análise vetorial", data.vector_analysis_chunks?.exists]
+        ];
+
+        grid.innerHTML = items.map(([label, ok]) => `
+          <div class="status-item">
+            <span>${escapeHtml(label)}</span>
+            <strong class="${ok ? "ok" : "warn"}">${ok ? "Disponível" : "Pendente"}</strong>
+          </div>
+        `).join("");
+      } catch (error) {
+        grid.innerHTML = `<div class="status-item"><span>Status</span><strong class="warn">Não carregado</strong></div>`;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+      promptInput.value = "";
+      await sendPrompt(prompt);
+    });
+
+    document.querySelectorAll("[data-prompt]").forEach(button => {
+      button.addEventListener("click", () => {
+        promptInput.value = button.dataset.prompt;
+        promptInput.focus();
+      });
+    });
+
+    loadStatus();
+  </script>
+</body>
+</html>

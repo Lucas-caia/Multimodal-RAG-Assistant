@@ -1,0 +1,151 @@
+{
+  "collection_name": "quantitative_biology_chunks",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "queries_evaluated": 3,
+  "macro_metrics": {
+    "recall_at_3": 0.6667,
+    "recall_at_5": 1.0,
+    "recall_at_10": 1.0,
+    "mrr": 0.75
+  },
+  "per_query": [
+    {
+      "query": "Leaf Temperature",
+      "level": "document",
+      "relevant_ids": [
+        "doc_0016"
+      ],
+      "retrieved_ids": [
+        "doc_0016",
+        "doc_0006"
+      ],
+      "first_relevant_position": 1,
+      "mrr_component": 1.0,
+      "metrics": {
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0
+      },
+      "top_results_preview": [
+        {
+          "id": "doc_0016_chunk_030",
+          "doc_id": "doc_0016",
+          "title": "A Comprehensive Database of Leaf Temperature, Water, and CO2 Fluxes",
+          "chunk_index": 30,
+          "text_preview": "ath the plant P1 obtained with the SunScan; right panel: corresponding spatial map of photosynthetically active radiation (PAR) intensity beneath the plant. Colors indicate PAR levels in μmol m-2 s-1. Data for evaluating"
+        },
+        {
+          "id": "doc_0006_chunk_013",
+          "doc_id": "doc_0006",
+          "title": "Understanding the temperature response of biological systems: Part II -- Network-level mechanisms and emergent dynamics",
+          "chunk_index": 13,
+          "text_preview": "nges in the crab, and daily emergence of adult flies from pupae, persisted with almost constant period despite temperature variation.\nEarly mechanistic proposals by Hastings and Sweeney suggested that opposing biochemica"
+        }
+      ]
+    },
+    {
+      "query": "Chunker DNA",
+      "level": "document",
+      "relevant_ids": [
+        "doc_0002"
+      ],
+      "retrieved_ids": [
+        "doc_0002",
+        "doc_0010",
+        "doc_0005"
+      ],
+      "first_relevant_position": 1,
+      "mrr_component": 1.0,
+      "metrics": {
+        "recall_at_3": 1.0,
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 1.0
+      },
+      "top_results_preview": [
+        {
+          "id": "doc_0002_chunk_005",
+          "doc_id": "doc_0002",
+          "title": "DNACHUNKER: Learnable Tokenization for DNA Language Models",
+          "chunk_index": 5,
+          "text_preview": "lements.\nTo this end, we propose DNACHUNKER, a bidirectional masked DNA language model designed to overcome the limitations of fixed tokenization (Figure 1a). Our model integrates a learnable, dynamic tokenizer that segm"
+        },
+        {
+          "id": "doc_0010_chunk_030",
+          "doc_id": "doc_0010",
+          "title": "2603.23583v1",
+          "chunk_index": 30,
+          "text_preview": "protein cluster label and a nucleic acid cluster label. Split assignment was then performed at the cluster level, where no cluster representative could appear in more than one split, ensuring that no sequence in the eval"
+        },
+        {
+          "id": "doc_0005_chunk_007",
+          "doc_id": "doc_0005",
+          "title": "MetagenBERT: a Transformer-based Architecture using Foundational genomic Large Language Models for novel Metagenome Representation",
+          "chunk_index": 7,
+          "text_preview": "s\nPipeline Overview\nOur method processes a metagenomic sample-typically a FASTA or FASTQ file containing millions of short, unordered DNA reads from multiple species-to produce a single embedding that represents the enti"
+        }
+      ]
+    },
+    {
+      "query": "Deep Learning",
+      "level": "document",
+      "relevant_ids": [
+        "doc_0018",
+        "doc_0020"
+      ],
+      "retrieved_ids": [
+        "doc_0013",
+        "doc_0001",
+        "doc_0003",
+        "doc_0020",
+        "doc_0018"
+      ],
+      "first_relevant_position": 4,
+      "mrr_component": 0.25,
+      "metrics": {
+        "recall_at_3": 0.0,
+        "recall_at_5": 1.0,
+        "recall_at_10": 1.0,
+        "reciprocal_rank": 0.25
+      },
+      "top_results_preview": [
+        {
+          "id": "doc_0013_chunk_054",
+          "doc_id": "doc_0013",
+          "title": "* Shared first authorship † Shared last authorship",
+          "chunk_index": 54,
+          "text_preview": "s (MLP), which is the simplest neural network architecture. An obvious extension of our work, which was already considered in other papers, would be to extend the neural networks to more advanced deep learning architectu"
+        },
+        {
+          "id": "doc_0001_chunk_010",
+          "doc_id": "doc_0001",
+          "title": "Hierarchical temporal receptive windows and zero-shot timescale generalization in biologically constrained scale-invariant deep networks",
+          "chunk_index": 10,
+          "text_preview": "n Maxpool\nConvolution Maxpool\nConvolution Maxpool o!\nLinear\nConvolution Maxpool\nL!\nR!I\nR\nI\n3 4 5\nRNN\nFigure 2.A sequence of RNNs with inductive priors. a.Generic RNNs in neuroscience have feed-forward weights that projec"
+        },
+        {
+          "id": "doc_0003_chunk_009",
+          "doc_id": "doc_0003",
+          "title": "Transformers self-organize like newborn visual systems when trained in prenatal worlds",
+          "chunk_index": 9,
+          "text_preview": "trained CNNs have oriented edge representations and hierarchical & retinotopic architectures (Ulyanov et al., 2018).\nCNNs are hardcoded to mimic adult visual systems, so they cannot be used to explore how visual systems "
+        },
+        {
+          "id": "doc_0020_chunk_056",
+          "doc_id": "doc_0020",
+          "title": "MethConvTransformer: A Deep Learning Framework for Cross-Tissue Alzheimer's Disease Detection",
+          "chunk_index": 56,
+          "text_preview": "ated by elastic-net signatures, tree-based ensemble models, convolutional neural networks (CNNs), and more recently graph- and transformerbased approaches-our method delivers three principal advances. First, we introduce"
+        },
+        {
+          "id": "doc_0018_chunk_021",
+          "doc_id": "doc_0018",
+          "title": "Domain-aware priors stabilize, not merely enable, vertical federated learning in data-scarce coral multi-omics",
+          "chunk_index": 21,
+          "text_preview": "ngs are shared. We additionally apply per-silo StandardScaler normalization (fitted only on training data) to prevent information leakage through scale differences that could reveal feature statistics across data splits."
+        }
+      ]
+    }
+  ]
+}

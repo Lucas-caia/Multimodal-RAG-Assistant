@@ -1,0 +1,13 @@
+chromadb
+sentence-transformers
+transformers
+torch
+pypdf
+huggingface-hub
+matplotlib
+pandas
+fastapi 
+uvicorn 
+jinja2
+pytest
+httpx

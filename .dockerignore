@@ -1,0 +1,16 @@
+.venv
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.git
+.gitignore
+.env
+storage/
+data/processed/
+data/reports/
+data/plots/

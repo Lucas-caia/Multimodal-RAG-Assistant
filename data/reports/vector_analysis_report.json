@@ -1,0 +1,121 @@
+{
+  "input_file": "C:\\Users\\caiae\\IdeaProjects\\Capstone\\data\\processed\\documents_chunks_audited.jsonl",
+  "output_file": "C:\\Users\\caiae\\IdeaProjects\\Capstone\\data\\processed\\documents_chunks_vector_analysis.jsonl",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "records_in_input": 1085,
+  "records_analyzed": 1084,
+  "status_filter": [
+    "keep",
+    "review"
+  ],
+  "near_duplicate_threshold": 0.95,
+  "near_duplicate_pair_count": 0,
+  "near_duplicate_examples": [],
+  "anomaly_detection": {
+    "anomaly_count": 55,
+    "anomaly_rate": 0.0507
+  },
+  "anomaly_examples": [
+    {
+      "id": "doc_0002_chunk_008",
+      "doc_id": "doc_0002",
+      "title": "DNACHUNKER: Learnable Tokenization for DNA Language Models",
+      "chunk_index": 8,
+      "text_preview": "onal masked DNA language model.We adapt the dynamic tokenization mechanism in the autoregressive field to a bidirectional modeling scheme, targeted for DNA sequences (Section 3.1).\n2. State-of-the-art performance on vari"
+    },
+    {
+      "id": "doc_0002_chunk_017",
+      "doc_id": "doc_0002",
+      "title": "DNACHUNKER: Learnable Tokenization for DNA Language Models",
+      "chunk_index": 17,
+      "text_preview": ", which does not transfer to downstream sequences without masked tokens. To prevent maskconditioned tokenization, we enforce boundaries around every masked base pair so that masked positions are never merged into larger "
+    },
+    {
+      "id": "doc_0002_chunk_026",
+      "doc_id": "doc_0002",
+      "title": "DNACHUNKER: Learnable Tokenization for DNA Language Models",
+      "chunk_index": 26,
+      "text_preview": "e scores from baseline models are taken from (Wu et al., 2025).\nOur DNACHUNKERachieves the second-highest rank and performance on-par with GENERATOR, while utilizing 7 × fewer parameters than the best model Generator (Wu"
+    },
+    {
+      "id": "doc_0004_chunk_002",
+      "doc_id": "doc_0004",
+      "title": "MixRx: Predicting Drug Combination Interactions with LLMs",
+      "chunk_index": 2,
+      "text_preview": "his domain: CancerGPT (Li et al., 2023).\nThis research focused on cancer drug cocktails to reveal the potential of LLMs to revolutionize how we approach combination therapies in oncology.\nHowever, the scope of such resea"
+    },
+    {
+      "id": "doc_0004_chunk_012",
+      "doc_id": "doc_0004",
+      "title": "MixRx: Predicting Drug Combination Interactions with LLMs",
+      "chunk_index": 12,
+      "text_preview": "ntered errors of swapping an \"i\" or \"e\" while spelling, for instance.\nOur second modification imitates a spelling error by silent letters. Here, we removed the last letter of a word. This represents a common mistake of m"
+    },
+    {
+      "id": "doc_0004_chunk_014",
+      "doc_id": "doc_0004",
+      "title": "MixRx: Predicting Drug Combination Interactions with LLMs",
+      "chunk_index": 14,
+      "text_preview": "tion Analysis\nPrompt Context:BML-190 and Temozolomide have a Loewe score of:\n-0.0841. The drug combination to analyze is: Temozolomide,\nBML-190... According to the rule, if Loewe > 0.1, the outcome is Antagonistic; if Lo"
+    },
+    {
+      "id": "doc_0004_chunk_017",
+      "doc_id": "doc_0004",
+      "title": "MixRx: Predicting Drug Combination Interactions with LLMs",
+      "chunk_index": 17,
+      "text_preview": "rsion 10.1. The standard GPT-2 required 48 GB of memory, which matches the capacity of the A6000, and it took approximately 90 minutes for a complete run. The fine-tuned version of GPT-2, despite also needing\n48 GB, ran "
+    },
+    {
+      "id": "doc_0008_chunk_021",
+      "doc_id": "doc_0008",
+      "title": "Stigmergic optimal transport",
+      "chunk_index": 21,
+      "text_preview": "eld type control theory, Vol. 101\n(Springer, 2013).\n[22] M. Born and E. Wolf,Principles of optics: electromagnetic theory of propagation, interference and diffraction of light(Elsevier, 2013).\n[23] S. Osher and J. Sethia"
+    },
+    {
+      "id": "doc_0009_chunk_011",
+      "doc_id": "doc_0009",
+      "title": "Tool Choice Matters: Evaluating edgeR vs. DESeq2 for Sensitivity, Robustness, and Cross-Study Performance",
+      "chunk_index": 11,
+      "text_preview": "hich hindered meaningful comparison. Using\nBonferroni-adjusted p-values allowed for a more conservative and balanced comparison,\nJanuary 8, 2026 3/20\nT able 1. Summary of RNA-Seq datasets used in this study .Each dataset"
+    },
+    {
+      "id": "doc_0009_chunk_046",
+      "doc_id": "doc_0009",
+      "title": "Tool Choice Matters: Evaluating edgeR vs. DESeq2 for Sensitivity, Robustness, and Cross-Study Performance",
+      "chunk_index": 46,
+      "text_preview": "nza\n(GSE161731) [29], idiopathic pulmonary fibrosis (GSE134692) [30], and SARS-CoV-2 datasets including GSE152418 [ 32], GSE161731 [33], GSE171110 [34], and PMC8202013\n[31]. Detailed sample design and application of each"
+    }
+  ],
+  "kmeans": {
+    "best_k": 8,
+    "silhouette": 0.094,
+    "cluster_sizes": {
+      "0": 37,
+      "1": 229,
+      "2": 137,
+      "3": 380,
+      "4": 74,
+      "5": 50,
+      "6": 94,
+      "7": 83
+    }
+  },
+  "dbscan": {
+    "cluster_count_without_noise": 6,
+    "noise_points": 1021,
+    "cluster_sizes": {
+      "-1": 1021,
+      "0": 15,
+      "1": 8,
+      "2": 4,
+      "3": 16,
+      "4": 8,
+      "5": 12
+    }
+  },
+  "plots": {
+    "kmeans_pca": "data\\plots\\pca_kmeans_clusters.png",
+    "anomalies_pca": "data\\plots\\pca_anomalies.png"
+  }
+}
