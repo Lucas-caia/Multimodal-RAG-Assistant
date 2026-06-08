@@ -1,14 +1,17 @@
-from pydantic import BaseModel, Field
+from __future__ import annotations
+
 from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
-    """Entrada principal da entrega parcial: prompt digitado no front-end."""
+    """Entrada textual do chatbot. Para imagem/áudio, use /api/chat/multimodal."""
 
     prompt: str = Field(
         ...,
         min_length=2,
-        max_length=1200,
+        max_length=4000,
         description="Pergunta do usuário sobre Quantitative Biology.",
         examples=["How can mathematical models help explain epidemic dynamics?"],
     )
@@ -18,6 +21,22 @@ class ChatRequest(BaseModel):
         le=8,
         description="Quantidade de documentos/trechos recuperados para embasar a resposta.",
     )
+    generate_image: bool = Field(
+        False,
+        description="Quando true, também solicita uma imagem educacional ao Gemini.",
+    )
+    generate_audio: bool = Field(
+        False,
+        description="Quando true, também solicita uma narração em áudio da resposta ao Gemini.",
+    )
+
+
+class GenerateImageRequest(BaseModel):
+    prompt: str = Field(..., min_length=2, max_length=2000)
+
+
+class GenerateAudioRequest(BaseModel):
+    text: str = Field(..., min_length=2, max_length=3000)
 
 
 class SourceItem(BaseModel):
@@ -27,10 +46,29 @@ class SourceItem(BaseModel):
     text_preview: str
 
 
+class GeneratedMedia(BaseModel):
+    mime_type: str
+    data_base64: str
+    filename: str
+    description: str | None = None
+
+
 class ChatResponse(BaseModel):
     answer: str
     domain: str = "Quantitative Biology"
-    mode: Literal["partial_rag_mock", "out_of_domain", "knowledge_base_unavailable"]
+    mode: Literal[
+        "gemini_rag",
+        "gemini_no_rag",
+        "gemini_rag_unavailable",
+        "gemini_image",
+        "gemini_audio",
+        "gemini_not_configured",
+        "gemini_error",
+        "invalid_request",
+    ]
     used_sources: bool
     sources: list[SourceItem] = []
+    rag_error: str | None = None
+    generated_image: GeneratedMedia | None = None
+    generated_audio: GeneratedMedia | None = None
     next_step: str | None = None

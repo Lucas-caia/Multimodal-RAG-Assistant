@@ -4,12 +4,13 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from chatbot_service import DomainChatbotService
+from gemini import GeminiMedia
 from project_paths import (
     EVAL_DIR,
     PROCESSED_DIR,
@@ -18,17 +19,17 @@ from project_paths import (
     STORAGE_DIR,
     TEMPLATES_DIR,
 )
-from schemas import ChatRequest, ChatResponse
+from schemas import ChatRequest, ChatResponse, GenerateAudioRequest, GenerateImageRequest
 from semantic_search import abrir_collection, buscar_documentos_unicos
 
 
 app = FastAPI(
     title="BioQuant AI Assistant",
     description=(
-        "Entrega parcial do projeto Capstone: chatbot especializado em Quantitative Biology, "
-        "com front-end web, API funcional e resposta parcial baseada em busca semântica."
+        "Assistente especializado em Quantitative Biology com RAG, Gemini, entrada multimodal "
+        "e geração de imagem/áudio."
     ),
-    version="1.0.0-partial",
+    version="2.0.0-gemini",
 )
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -38,7 +39,6 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 chatbot = DomainChatbotService()
 
 
-# Arquivos reaproveitados do projeto original. Eles continuam úteis para o RAG.
 DOCUMENTS_CHUNKS = PROCESSED_DIR / "documents_chunks.jsonl"
 AUDITED_CHUNKS = PROCESSED_DIR / "documents_chunks_audited.jsonl"
 VECTOR_JSONL = PROCESSED_DIR / "documents_chunks_vector_analysis.jsonl"
@@ -47,13 +47,20 @@ VECTOR_REPORT_JSON = REPORTS_DIR / "vector_analysis_report.json"
 SEARCH_EVAL_REPORT_JSON = REPORTS_DIR / "search_evaluation_report.json"
 SEARCH_EVAL_QUERIES_JSON = EVAL_DIR / "search_eval_queries.json"
 
-
-# Comentado para esta entrega parcial:
-# - execução de scripts pelo front-end;
-# - análise PCA/KMeans/DBSCAN;
-# - painel completo de relatórios técnicos.
-# Esses recursos ficam nos arquivos originais e podem voltar na entrega final, mas o foco
-# desta etapa é: domínio definido + front bonito + API + fluxo prompt -> resposta.
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
+ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+ALLOWED_AUDIO_MIMES = {
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/webm",
+    "audio/ogg",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+}
 
 
 def _format_iso(ts: float) -> str:
@@ -76,6 +83,33 @@ def _file_info(path: Path) -> dict:
     }
 
 
+async def _read_upload(
+    upload: UploadFile | None,
+    *,
+    allowed_mimes: set[str],
+    max_bytes: int,
+    label: str,
+) -> GeminiMedia | None:
+    if upload is None or not upload.filename:
+        return None
+
+    mime_type = upload.content_type or "application/octet-stream"
+    if mime_type not in allowed_mimes:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Tipo de {label} não suportado: {mime_type}",
+        )
+
+    data = await upload.read()
+    if len(data) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Arquivo de {label} excede o limite de {max_bytes // (1024 * 1024)} MB.",
+        )
+
+    return GeminiMedia(data=data, mime_type=mime_type, filename=upload.filename)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     return templates.TemplateResponse(
@@ -87,10 +121,13 @@ async def home(request: Request):
 
 @app.get("/api/health")
 def health():
+    gemini_status = chatbot.status()
     return {
         "status": "ok",
         "project": "BioQuant AI Assistant",
         "domain": "Quantitative Biology",
+        "generation_mode": "gemini",
+        "gemini_configured": gemini_status.get("configured", False),
     }
 
 
@@ -99,14 +136,17 @@ def project_info():
     return {
         "name": "BioQuant AI Assistant",
         "domain": "Quantitative Biology",
-        "stage": "partial_delivery",
+        "stage": "gemini_integration",
         "front_end": "HTML/CSS/JavaScript served by FastAPI",
         "api": "FastAPI",
         "knowledge_base": "PDFs in data/raw processed into ChromaDB",
-        "current_generation_mode": "partial_rag_mock",
-        "future_generation_mode": "Gemini API with retrieved context",
+        "current_generation_mode": "Gemini API + optional RAG context",
         "main_endpoint": "POST /api/chat",
+        "multimodal_endpoint": "POST /api/chat/multimodal",
+        "image_generation_endpoint": "POST /api/generate/image",
+        "audio_generation_endpoint": "POST /api/generate/audio",
         "swagger": "/docs",
+        "gemini": chatbot.status(),
     }
 
 
@@ -121,20 +161,72 @@ def system_status():
         "vector_report": _file_info(VECTOR_REPORT_JSON),
         "search_evaluation_report": _file_info(SEARCH_EVAL_REPORT_JSON),
         "search_eval_queries": _file_info(SEARCH_EVAL_QUERIES_JSON),
+        "gemini": chatbot.status(),
     }
 
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(payload: ChatRequest):
-    """
-    Endpoint principal da entrega parcial.
+    """Chat textual com Gemini.
 
-    Recebe um prompt do front-end e devolve uma resposta em JSON. Nesta etapa, a
-    resposta é uma simulação RAG: a API busca trechos no ChromaDB e monta uma
-    explicação simples baseada nesses trechos. A chamada real ao Gemini fica para
-    a próxima fase do Capstone.
+    Este endpoint substitui a antiga simulação RAG. Agora a resposta final é gerada
+    pelo Gemini. Quando o ChromaDB tiver dados, os trechos recuperados entram como contexto.
     """
-    return chatbot.generate_response(prompt=payload.prompt, top_k=payload.top_k)
+    return chatbot.generate_response(
+        prompt=payload.prompt,
+        top_k=payload.top_k,
+        generate_image=payload.generate_image,
+        generate_audio=payload.generate_audio,
+    )
+
+
+@app.post("/api/chat/multimodal", response_model=ChatResponse)
+async def chat_multimodal(
+    prompt: str = Form(..., min_length=2, max_length=4000),
+    top_k: int = Form(4, ge=1, le=8),
+    generate_image: bool = Form(False),
+    generate_audio: bool = Form(False),
+    image: UploadFile | None = File(None),
+    audio: UploadFile | None = File(None),
+):
+    """Chat multimodal com Gemini.
+
+    Recebe texto + imagem e/ou áudio em multipart/form-data. Também pode pedir ao Gemini
+    para retornar uma imagem educacional e/ou uma narração em áudio.
+    """
+    image_media = await _read_upload(
+        image,
+        allowed_mimes=ALLOWED_IMAGE_MIMES,
+        max_bytes=MAX_IMAGE_BYTES,
+        label="imagem",
+    )
+    audio_media = await _read_upload(
+        audio,
+        allowed_mimes=ALLOWED_AUDIO_MIMES,
+        max_bytes=MAX_AUDIO_BYTES,
+        label="áudio",
+    )
+
+    return chatbot.generate_response(
+        prompt=prompt,
+        top_k=top_k,
+        image=image_media,
+        audio=audio_media,
+        generate_image=generate_image,
+        generate_audio=generate_audio,
+    )
+
+
+@app.post("/api/generate/image", response_model=ChatResponse)
+def generate_image(payload: GenerateImageRequest):
+    """Gera uma imagem educacional com Gemini Image."""
+    return chatbot.generate_image_only(payload.prompt)
+
+
+@app.post("/api/generate/audio", response_model=ChatResponse)
+def generate_audio(payload: GenerateAudioRequest):
+    """Gera áudio/narração com Gemini TTS."""
+    return chatbot.generate_audio_only(payload.text)
 
 
 @app.get("/api/search")
@@ -142,11 +234,7 @@ def search_evidence(
     query: str = Query(..., min_length=2, description="Consulta semântica no domínio."),
     top_k: int = Query(5, ge=1, le=12),
 ):
-    """
-    Endpoint reaproveitado do projeto original para auditoria da busca semântica.
-    Ele não é a interação principal do usuário final, mas ajuda a demonstrar que
-    o chatbot recupera documentos antes de responder.
-    """
+    """Endpoint de auditoria da busca semântica."""
     try:
         collection = abrir_collection()
     except Exception as exc:
@@ -171,12 +259,7 @@ def search_evidence(
 
 @app.get("/api/reports/summary")
 def reports_summary():
-    """
-    Resumo leve dos relatórios já existentes.
-
-    O painel completo de relatórios ficou fora do front desta entrega parcial para
-    não desviar o foco do chatbot. Este endpoint mantém rastreabilidade técnica.
-    """
+    """Resumo leve dos relatórios já existentes."""
     return {
         "quality_audit": _safe_json(AUDIT_REPORT_JSON),
         "vector_analysis": _safe_json(VECTOR_REPORT_JSON),

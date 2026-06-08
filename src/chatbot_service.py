@@ -4,6 +4,7 @@ import re
 from functools import lru_cache
 from typing import Any
 
+from gemini import GeminiConfigurationError, GeminiGeneratedMedia, GeminiMedia, GeminiService
 from semantic_search import abrir_collection, buscar_documentos_unicos
 
 DOMAIN_NAME = "Quantitative Biology"
@@ -61,124 +62,191 @@ def get_domain_collection():
     return abrir_collection()
 
 
+@lru_cache(maxsize=1)
+def get_gemini_service() -> GeminiService:
+    return GeminiService()
+
+
 class DomainChatbotService:
-    """
-    Serviço usado na entrega parcial.
+    """Serviço do chatbot: RAG + Gemini real.
 
-    Ele reaproveita a busca semântica existente com ChromaDB e monta uma resposta
-    explicativa simples a partir dos trechos recuperados. A integração generativa
-    real com Gemini fica para o próximo marco do projeto.
+    A resposta deixou de ser placeholder. Para perguntas válidas, o serviço tenta recuperar
+    contexto no ChromaDB e sempre chama Gemini para a síntese final. Se o ChromaDB estiver
+    vazio/indisponível, o Gemini ainda responde, mas o modo indica que não houve RAG.
     """
 
-    def generate_response(self, prompt: str, top_k: int = 4) -> dict[str, Any]:
+    def generate_response(
+        self,
+        prompt: str,
+        top_k: int = 4,
+        image: GeminiMedia | None = None,
+        audio: GeminiMedia | None = None,
+        generate_image: bool = False,
+        generate_audio: bool = False,
+    ) -> dict[str, Any]:
         clean_prompt = _normalize(prompt)
 
         if not clean_prompt:
-            return self._out_of_domain_response("A pergunta está vazia.")
+            return self._error_response("A pergunta está vazia.", mode="invalid_request")
 
-        if _has_obvious_off_domain_signal(clean_prompt) and not _has_domain_signal(clean_prompt):
-            return self._out_of_domain_response(
-                "A pergunta parece estar fora do domínio de Quantitative Biology."
-            )
+        sources: list[dict[str, Any]] = []
+        context_blocks: list[str] = []
+        rag_error: str | None = None
 
-        try:
-            collection = get_domain_collection()
-            results = buscar_documentos_unicos(
-                collection=collection,
-                consulta=clean_prompt,
-                n_resultados_finais=top_k,
-                n_busca_inicial=max(20, top_k * 5),
-            )
-        except Exception as exc:  # Fail soft para a demonstração não quebrar.
-            return self._knowledge_base_unavailable_response(clean_prompt, error=str(exc))
-
-        if not results:
-            return self._out_of_domain_response(
-                "Não encontrei trechos relevantes na base de conhecimento atual."
-            )
-
-        return self._build_partial_answer(clean_prompt, results)
-
-    def _build_partial_answer(self, prompt: str, results: list[dict[str, Any]]) -> dict[str, Any]:
-        sources = []
-        evidence_lines = []
-
-        for idx, item in enumerate(results, start=1):
-            title = str(item.get("title") or "Documento sem título")
-            doc_id = item.get("doc_id")
-            chunk_index = item.get("chunk_index")
-            text = str(item.get("text") or "")
-            preview = _sentences(text, limit=2)
-
-            if preview:
-                evidence_lines.append(f"{idx}. {preview}")
-
-            sources.append(
-                {
-                    "title": title,
-                    "doc_id": doc_id,
-                    "chunk_index": chunk_index,
-                    "text_preview": preview or text[:420],
-                }
-            )
-
-        if evidence_lines:
-            evidence = "\n".join(evidence_lines[:3])
-        else:
-            evidence = "A busca encontrou documentos do domínio, mas os trechos recuperados precisam ser revisados."
-
-        answer = (
-            "Esta é uma resposta parcial baseada na base de conhecimento de Quantitative Biology.\n\n"
-            f"Pergunta interpretada: {prompt}\n\n"
-            "O sistema recuperou trechos relacionados ao tema e, nesta entrega parcial, "
-            "monta uma resposta explicativa usando essas evidências. Em termos gerais, "
-            "o assunto deve ser tratado como um problema biológico analisado com apoio "
-            "de modelos, dados, simulações ou métodos quantitativos.\n\n"
-            "Evidências recuperadas:\n"
-            f"{evidence}\n\n"
-            "Na versão final, estes mesmos trechos serão enviados ao modelo generativo "
-            "via API, por exemplo Google Gemini, para gerar uma resposta mais natural, "
-            "com melhor síntese e mantendo a limitação ao domínio."
+        # Ainda mantemos uma verificação leve só para evitar busca semântica inútil.
+        # A decisão final de recusar fora do domínio também está no SYSTEM_RULES do Gemini.
+        should_try_rag = not (
+            _has_obvious_off_domain_signal(clean_prompt) and not _has_domain_signal(clean_prompt)
         )
 
+        if should_try_rag:
+            try:
+                collection = get_domain_collection()
+                results = buscar_documentos_unicos(
+                    collection=collection,
+                    consulta=clean_prompt,
+                    n_resultados_finais=top_k,
+                    n_busca_inicial=max(20, top_k * 5),
+                )
+                sources = self._build_sources(results)
+                context_blocks = self._build_context_blocks(sources)
+            except Exception as exc:
+                rag_error = str(exc)
+
+        try:
+            gemini = get_gemini_service()
+            answer = gemini.answer_with_context(
+                prompt=clean_prompt,
+                context_blocks=context_blocks,
+                image=image,
+                audio=audio,
+            )
+
+            generated_image = None
+            generated_audio = None
+
+            if generate_image:
+                generated_image = self._media_to_dict(gemini.generate_image(prompt=clean_prompt))
+
+            if generate_audio:
+                audio_text = answer[:1800] if answer else clean_prompt
+                generated_audio = self._media_to_dict(gemini.generate_audio(text=audio_text))
+
+            mode = "gemini_rag" if sources else "gemini_no_rag"
+            if rag_error:
+                mode = "gemini_rag_unavailable"
+
+            return {
+                "answer": answer,
+                "domain": DOMAIN_NAME,
+                "mode": mode,
+                "used_sources": bool(sources),
+                "sources": sources,
+                "rag_error": rag_error,
+                "generated_image": generated_image,
+                "generated_audio": generated_audio,
+                "next_step": None,
+            }
+        except GeminiConfigurationError as exc:
+            return self._error_response(str(exc), mode="gemini_not_configured")
+        except Exception as exc:
+            return self._error_response(f"Erro ao chamar Gemini: {exc}", mode="gemini_error")
+
+    def generate_image_only(self, prompt: str) -> dict[str, Any]:
+        clean_prompt = _normalize(prompt)
+        if not clean_prompt:
+            return self._error_response("O prompt de imagem está vazio.", mode="invalid_request")
+        try:
+            media = get_gemini_service().generate_image(prompt=clean_prompt)
+            return {
+                "answer": "Imagem gerada com sucesso pelo Gemini.",
+                "domain": DOMAIN_NAME,
+                "mode": "gemini_image",
+                "used_sources": False,
+                "sources": [],
+                "generated_image": self._media_to_dict(media),
+                "generated_audio": None,
+                "rag_error": None,
+                "next_step": None,
+            }
+        except GeminiConfigurationError as exc:
+            return self._error_response(str(exc), mode="gemini_not_configured")
+        except Exception as exc:
+            return self._error_response(f"Erro ao gerar imagem no Gemini: {exc}", mode="gemini_error")
+
+    def generate_audio_only(self, text: str) -> dict[str, Any]:
+        clean_text = _normalize(text)
+        if not clean_text:
+            return self._error_response("O texto para narração está vazio.", mode="invalid_request")
+        try:
+            media = get_gemini_service().generate_audio(text=clean_text)
+            return {
+                "answer": "Áudio gerado com sucesso pelo Gemini.",
+                "domain": DOMAIN_NAME,
+                "mode": "gemini_audio",
+                "used_sources": False,
+                "sources": [],
+                "generated_image": None,
+                "generated_audio": self._media_to_dict(media),
+                "rag_error": None,
+                "next_step": None,
+            }
+        except GeminiConfigurationError as exc:
+            return self._error_response(str(exc), mode="gemini_not_configured")
+        except Exception as exc:
+            return self._error_response(f"Erro ao gerar áudio no Gemini: {exc}", mode="gemini_error")
+
+    def status(self) -> dict[str, Any]:
+        try:
+            return get_gemini_service().build_status()
+        except Exception as exc:
+            return {"configured": False, "error": str(exc)}
+
+    def _build_sources(self, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        sources = []
+        for item in results:
+            text = str(item.get("text") or "")
+            preview = _sentences(text, limit=2)
+            sources.append(
+                {
+                    "title": str(item.get("title") or "Documento sem título"),
+                    "doc_id": item.get("doc_id"),
+                    "chunk_index": item.get("chunk_index"),
+                    "text_preview": preview or text[:420],
+                    "text": text,
+                }
+            )
+        return sources
+
+    def _build_context_blocks(self, sources: list[dict[str, Any]]) -> list[str]:
+        blocks = []
+        for idx, source in enumerate(sources, start=1):
+            blocks.append(
+                f"[Fonte {idx}]\n"
+                f"Título: {source.get('title')}\n"
+                f"Doc ID: {source.get('doc_id') or '-'} | Chunk: {source.get('chunk_index') or '-'}\n"
+                f"Trecho: {source.get('text') or source.get('text_preview') or ''}"
+            )
+        return blocks
+
+    @staticmethod
+    def _media_to_dict(media: GeminiGeneratedMedia) -> dict[str, str | None]:
         return {
-            "answer": answer,
-            "domain": DOMAIN_NAME,
-            "mode": "partial_rag_mock",
-            "used_sources": True,
-            "sources": sources,
-            "next_step": "Integrar Gemini para transformar os trechos recuperados em resposta generativa final.",
+            "mime_type": media.mime_type,
+            "data_base64": media.data_base64,
+            "filename": media.filename,
+            "description": media.description,
         }
 
-    def _out_of_domain_response(self, reason: str) -> dict[str, Any]:
+    def _error_response(self, message: str, mode: str) -> dict[str, Any]:
         return {
-            "answer": (
-                "Não consigo responder essa pergunta com segurança porque ela está fora "
-                "do domínio configurado para este assistente. Este protótipo foi limitado "
-                "a Quantitative Biology e deve responder apenas com base nos documentos "
-                "da base de conhecimento.\n\n"
-                f"Motivo: {reason}"
-            ),
+            "answer": message,
             "domain": DOMAIN_NAME,
-            "mode": "out_of_domain",
+            "mode": mode,
             "used_sources": False,
             "sources": [],
-            "next_step": "Reformule a pergunta usando um tema de biologia quantitativa, modelagem, epidemias, genética, ecologia ou sistemas biológicos.",
-        }
-
-    def _knowledge_base_unavailable_response(self, prompt: str, error: str | None = None) -> dict[str, Any]:
-        detail = f" Detalhe técnico: {error}" if error else ""
-        return {
-            "answer": (
-                "A interface e a API estão funcionando, mas a base vetorial ainda não foi "
-                "carregada neste ambiente. Para a entrega parcial, isto ainda demonstra o "
-                "fluxo prompt -> API -> resposta. Quando o ChromaDB estiver disponível, "
-                "a resposta será montada com trechos reais dos PDFs do domínio.\n\n"
-                f"Pergunta recebida: {prompt}.{detail}"
-            ),
-            "domain": DOMAIN_NAME,
-            "mode": "knowledge_base_unavailable",
-            "used_sources": False,
-            "sources": [],
-            "next_step": "Rodar o pipeline de ingestão ou manter a pasta storage/ gerada localmente.",
+            "rag_error": None,
+            "generated_image": None,
+            "generated_audio": None,
+            "next_step": "Configure o Gemini e tente novamente." if "gemini" in mode else None,
         }

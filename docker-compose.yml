@@ -6,6 +6,8 @@ services:
     container_name: capstone_app
     working_dir: /app/src
     command: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+      - .env
     environment:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: /app/src

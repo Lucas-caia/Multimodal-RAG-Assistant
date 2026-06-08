@@ -6,8 +6,11 @@ pypdf
 huggingface-hub
 matplotlib
 pandas
-fastapi 
-uvicorn 
+fastapi
+uvicorn
 jinja2
 pytest
 httpx
+google-genai
+python-dotenv
+python-multipart
