@@ -1,31 +1,29 @@
 {
-  "input_file": "C:\\Users\\caiae\\IdeaProjects\\Capstone\\data\\processed\\documents_chunks.jsonl",
-  "audited_output_file": "C:\\Users\\caiae\\IdeaProjects\\Capstone\\data\\processed\\documents_chunks_audited.jsonl",
-  "total_documents": 24,
-  "total_chunks": 1085,
+  "input_file": "/app/data/processed/documents_chunks.jsonl",
+  "audited_output_file": "/app/data/processed/documents_chunks_audited.jsonl",
+  "total_documents": 23,
+  "total_chunks": 1051,
   "exact_duplicate_chunks": 0,
-  "average_quality_score": 98.15,
-  "average_char_count": 1183.0,
-  "average_word_count": 166.88,
+  "average_quality_score": 98.24,
+  "average_char_count": 1182.65,
+  "average_word_count": 167.25,
   "quality_label_distribution": {
-    "good": 1062,
-    "suspect": 5,
+    "good": 1030,
+    "suspect": 3,
     "acceptable": 18
   },
   "status_distribution": {
-    "keep": 1071,
-    "review": 13,
-    "drop": 1
+    "keep": 1039,
+    "review": 12
   },
   "top_quality_flags": {
-    "many_short_lines": 101,
-    "high_repetition": 80,
-    "many_numeric_lines": 14,
-    "high_digit_ratio": 7,
-    "low_alpha_ratio": 6,
-    "low_unique_word_ratio": 4,
-    "contains_long_token": 3,
-    "possible_table_or_formula_noise": 1
+    "many_short_lines": 95,
+    "high_repetition": 77,
+    "many_numeric_lines": 13,
+    "high_digit_ratio": 6,
+    "low_alpha_ratio": 5,
+    "low_unique_word_ratio": 3,
+    "contains_long_token": 3
   },
   "suggested_ingestion_policy": {
     "recommended_statuses": [

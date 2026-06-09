@@ -7,91 +7,80 @@
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar" aria-label="Status do sistema">
-      <section id="system-card" class="system-card system-card--loading" tabindex="0">
-        <div class="system-card__top">
-          <div>
-            <span class="overline">Sistema</span>
-            <h1>Status do sistema</h1>
-          </div>
-          <span id="system-indicator" class="system-indicator" aria-hidden="true"></span>
-        </div>
+  <div id="system-widget" class="system-widget" aria-label="Status do sistema">
+    <button id="system-button" class="system-button system-button--loading" type="button" aria-describedby="system-tooltip">
+      <span id="system-indicator" class="system-indicator" aria-hidden="true"></span>
+      <span id="system-label">Sistema</span>
+    </button>
 
-        <p id="system-summary" class="system-summary">Verificando componentes...</p>
+    <div id="system-tooltip" class="system-tooltip" role="status">
+      Verificando componentes...
+    </div>
 
-        <div id="system-tooltip" class="system-tooltip" role="status">
-          Carregando detalhes técnicos.
-        </div>
+    <small id="repair-log" class="repair-log" aria-live="polite"></small>
+    <div id="status-list" class="status-list" hidden></div>
+  </div>
 
-        <div id="status-list" class="status-list"></div>
-
-        <button id="repair-button" class="repair-button" type="button">
-          Resolver automaticamente
-        </button>
-
-        <small id="repair-log" class="repair-log" aria-live="polite"></small>
-      </section>
-    </aside>
-
-    <main class="chat-stage">
+  <main class="shell">
+    <section class="chat-stage">
       <header class="brand-bar">
         <div class="brand-mark">β</div>
         <div>
           <span class="overline">BioQuant AI</span>
-          <h2>Assistente de Biologia Quantitativa</h2>
+          <h1>Assistente de Biologia Quantitativa</h1>
         </div>
       </header>
 
       <section id="chat-log" class="chat-log" aria-live="polite">
         <article class="message message--assistant">
           <div class="message__role">BioQuant</div>
-          <div class="message__content">Envie uma pergunta, imagem ou áudio sobre biologia quantitativa.</div>
+          <div class="message__content">Envie uma pergunta sobre modelos, genômica, epidemias, redes biológicas ou dados quantitativos.</div>
         </article>
       </section>
 
       <form id="chat-form" class="composer" autocomplete="off">
-        <textarea
-          id="prompt-input"
-          name="prompt"
-          rows="1"
-          placeholder="Pergunte sobre modelos, genômica, epidemias, redes biológicas..."
-          maxlength="4000"
-          required
-        ></textarea>
-
         <div class="composer__attachments" aria-live="polite">
           <span id="image-chip" class="file-chip" hidden></span>
           <span id="audio-chip" class="file-chip" hidden></span>
         </div>
 
-        <div class="composer__actions">
-          <div class="left-actions">
-            <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-            <input id="audio-input" type="file" accept="audio/*" hidden />
+        <div class="composer__main">
+          <div class="tool-menu">
+            <button id="tools-button" class="plus-button" type="button" aria-label="Abrir opções" aria-expanded="false" aria-controls="tool-popover">+</button>
 
-            <button id="image-button" class="icon-button" type="button" title="Anexar imagem" aria-label="Anexar imagem">
-              IMG
-            </button>
-            <button id="audio-button" class="icon-button" type="button" title="Anexar áudio" aria-label="Anexar áudio">
-              AUD
-            </button>
+            <div id="tool-popover" class="tool-popover" hidden>
+              <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              <input id="audio-input" type="file" accept="audio/*" hidden />
 
-            <label class="toggle-pill" title="Pedir uma imagem educacional ao Gemini">
-              <input id="generate-image" type="checkbox" />
-              <span>Gerar imagem</span>
-            </label>
-            <label class="toggle-pill" title="Pedir uma narração ao Gemini">
-              <input id="generate-audio" type="checkbox" />
-              <span>Gerar áudio</span>
-            </label>
+              <button id="image-button" class="tool-option" type="button">Anexar imagem</button>
+              <button id="audio-button" class="tool-option" type="button">Anexar áudio</button>
+
+              <label class="tool-option tool-option--toggle">
+                <span>Gerar imagem</span>
+                <input id="generate-image" type="checkbox" />
+              </label>
+
+              <label class="tool-option tool-option--toggle">
+                <span>Gerar áudio</span>
+                <input id="generate-audio" type="checkbox" />
+              </label>
+            </div>
           </div>
+
+          <textarea
+            id="prompt-input"
+            name="prompt"
+            rows="1"
+            placeholder="Pergunte ao BioQuant..."
+            maxlength="4000"
+            required
+          ></textarea>
 
           <button id="send-button" class="send-button" type="submit">Enviar</button>
         </div>
       </form>
-    </main>
-  </div>
+    </section>
+  </main>
 
   <script type="module" src="/static/js/app.js"></script>
 </body>
