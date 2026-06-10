@@ -29,12 +29,13 @@ from project_paths import (
 )
 from schemas import ChatRequest, ChatResponse, GenerateAudioRequest, GenerateImageRequest
 from semantic_search import abrir_collection, buscar_documentos_unicos
+from session_store import DEFAULT_SESSION_ID, get_session_store
 
 
 app = FastAPI(
     title="BioQuant AI Assistant",
     description="Assistente especializado em Quantitative Biology com RAG, Gemini, entrada multimodal e geração de imagem/áudio.",
-    version="2.1.0-gemini-front-status",
+    version="2.2.0-gemini-history",
 )
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -334,6 +335,7 @@ def project_info():
         "image_generation_endpoint": "POST /api/generate/image",
         "audio_generation_endpoint": "POST /api/generate/audio",
         "auto_repair_endpoint": "POST /api/system/repair",
+        "chat_history_endpoint": "GET /api/chat/history",
         "swagger": "/docs",
         "gemini": chatbot.status(),
     }
@@ -397,6 +399,7 @@ def chat(payload: ChatRequest):
         top_k=payload.top_k,
         generate_image=payload.generate_image,
         generate_audio=payload.generate_audio,
+        session_id=payload.session_id,
     )
 
 
@@ -406,6 +409,7 @@ async def chat_multimodal(
     top_k: int = Form(4, ge=1, le=8),
     generate_image: bool = Form(False),
     generate_audio: bool = Form(False),
+    session_id: str = Form(DEFAULT_SESSION_ID),
     image: UploadFile | None = File(None),
     audio: UploadFile | None = File(None),
 ):
@@ -419,7 +423,18 @@ async def chat_multimodal(
         audio=audio_media,
         generate_image=generate_image,
         generate_audio=generate_audio,
+        session_id=session_id,
     )
+
+
+@app.get("/api/chat/history")
+def chat_history(session_id: str = Query(DEFAULT_SESSION_ID, max_length=80)):
+    return get_session_store().snapshot(session_id)
+
+
+@app.delete("/api/chat/history")
+def clear_chat_history(session_id: str = Query(DEFAULT_SESSION_ID, max_length=80)):
+    return get_session_store().clear(session_id)
 
 
 @app.post("/api/generate/image", response_model=ChatResponse)

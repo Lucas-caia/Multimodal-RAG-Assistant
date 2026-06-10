@@ -26,6 +26,9 @@ const generateImage = document.getElementById("generate-image");
 const generateAudio = document.getElementById("generate-audio");
 const systemButton = document.getElementById("system-button");
 
+const SESSION_STORAGE_KEY = "bioquant-main-session-id";
+const sessionId = getOrCreateSessionId();
+
 promptInput.addEventListener("input", () => autoResizeTextarea(promptInput));
 
 promptInput.addEventListener("keydown", (event) => {
@@ -102,6 +105,7 @@ chatForm.addEventListener("submit", async (event) => {
   const formData = new FormData();
   formData.append("prompt", prompt);
   formData.append("top_k", "4");
+  formData.append("session_id", sessionId);
   formData.append("generate_image", generateImage.checked ? "true" : "false");
   formData.append("generate_audio", generateAudio.checked ? "true" : "false");
 
@@ -148,4 +152,16 @@ function toggleToolPopover() {
 function closeToolPopover() {
   toolPopover.hidden = true;
   toolsButton.setAttribute("aria-expanded", "false");
+}
+
+function getOrCreateSessionId() {
+  const existing = localStorage.getItem(SESSION_STORAGE_KEY);
+  if (existing) return existing;
+
+  const generated =
+    window.crypto?.randomUUID?.() ||
+    `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  localStorage.setItem(SESSION_STORAGE_KEY, generated);
+  return generated;
 }

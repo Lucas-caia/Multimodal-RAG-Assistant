@@ -29,6 +29,11 @@ class ChatRequest(BaseModel):
         False,
         description="Quando true, também solicita uma narração em áudio da resposta ao Gemini.",
     )
+    session_id: str | None = Field(
+        "main",
+        max_length=80,
+        description="Identificador da conversa atual. O front usa apenas uma conversa principal.",
+    )
 
 
 class GenerateImageRequest(BaseModel):
@@ -67,8 +72,10 @@ class ChatResponse(BaseModel):
         "invalid_request",
     ]
     used_sources: bool
-    sources: list[SourceItem] = []
+    sources: list[SourceItem] = Field(default_factory=list)
     rag_error: str | None = None
     generated_image: GeneratedMedia | None = None
     generated_audio: GeneratedMedia | None = None
     next_step: str | None = None
+    session_id: str | None = None
+    history_count: int = 0

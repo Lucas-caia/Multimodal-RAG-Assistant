@@ -6,6 +6,7 @@ from typing import Any
 
 from gemini import GeminiConfigurationError, GeminiGeneratedMedia, GeminiMedia, GeminiService
 from semantic_search import abrir_collection, buscar_documentos_unicos
+from session_store import DEFAULT_SESSION_ID, get_session_store
 
 DOMAIN_NAME = "Quantitative Biology"
 
@@ -68,11 +69,10 @@ def get_gemini_service() -> GeminiService:
 
 
 class DomainChatbotService:
-    """Serviço do chatbot: RAG + Gemini real.
+    """Serviço do chatbot: RAG + histórico de conversa + Gemini real.
 
-    A resposta deixou de ser placeholder. Para perguntas válidas, o serviço tenta recuperar
-    contexto no ChromaDB e sempre chama Gemini para a síntese final. Se o ChromaDB estiver
-    vazio/indisponível, o Gemini ainda responde, mas o modo indica que não houve RAG.
+    O projeto usa uma conversa principal no front. O session_id serve apenas para manter
+    o contexto entre turnos daquela conversa, sem implementar múltiplos chats ou login.
     """
 
     def generate_response(
@@ -83,18 +83,24 @@ class DomainChatbotService:
         audio: GeminiMedia | None = None,
         generate_image: bool = False,
         generate_audio: bool = False,
+        session_id: str | None = DEFAULT_SESSION_ID,
     ) -> dict[str, Any]:
         clean_prompt = _normalize(prompt)
+        session_store = get_session_store()
+        resolved_session_id = session_store.normalize_session_id(session_id)
 
         if not clean_prompt:
-            return self._error_response("A pergunta está vazia.", mode="invalid_request")
+            return self._error_response(
+                "A pergunta está vazia.",
+                mode="invalid_request",
+                session_id=resolved_session_id,
+            )
 
         sources: list[dict[str, Any]] = []
         context_blocks: list[str] = []
         rag_error: str | None = None
+        conversation_history = session_store.get_history(resolved_session_id)
 
-        # Ainda mantemos uma verificação leve só para evitar busca semântica inútil.
-        # A decisão final de recusar fora do domínio também está no SYSTEM_RULES do Gemini.
         should_try_rag = not (
             _has_obvious_off_domain_signal(clean_prompt) and not _has_domain_signal(clean_prompt)
         )
@@ -118,6 +124,7 @@ class DomainChatbotService:
             answer = gemini.answer_with_context(
                 prompt=clean_prompt,
                 context_blocks=context_blocks,
+                conversation_history=conversation_history,
                 image=image,
                 audio=audio,
             )
@@ -136,6 +143,10 @@ class DomainChatbotService:
             if rag_error:
                 mode = "gemini_rag_unavailable"
 
+            user_history_text = self._build_user_history_text(clean_prompt, image=image, audio=audio)
+            session_store.append_turn(resolved_session_id, user_history_text, answer)
+            history_count = len(session_store.get_history(resolved_session_id))
+
             return {
                 "answer": answer,
                 "domain": DOMAIN_NAME,
@@ -146,11 +157,13 @@ class DomainChatbotService:
                 "generated_image": generated_image,
                 "generated_audio": generated_audio,
                 "next_step": None,
+                "session_id": resolved_session_id,
+                "history_count": history_count,
             }
         except GeminiConfigurationError as exc:
-            return self._error_response(str(exc), mode="gemini_not_configured")
+            return self._error_response(str(exc), mode="gemini_not_configured", session_id=resolved_session_id)
         except Exception as exc:
-            return self._error_response(f"Erro ao chamar Gemini: {exc}", mode="gemini_error")
+            return self._error_response(f"Erro ao chamar Gemini: {exc}", mode="gemini_error", session_id=resolved_session_id)
 
     def generate_image_only(self, prompt: str) -> dict[str, Any]:
         clean_prompt = _normalize(prompt)
@@ -168,6 +181,8 @@ class DomainChatbotService:
                 "generated_audio": None,
                 "rag_error": None,
                 "next_step": None,
+                "session_id": None,
+                "history_count": 0,
             }
         except GeminiConfigurationError as exc:
             return self._error_response(str(exc), mode="gemini_not_configured")
@@ -190,6 +205,8 @@ class DomainChatbotService:
                 "generated_audio": self._media_to_dict(media),
                 "rag_error": None,
                 "next_step": None,
+                "session_id": None,
+                "history_count": 0,
             }
         except GeminiConfigurationError as exc:
             return self._error_response(str(exc), mode="gemini_not_configured")
@@ -198,9 +215,23 @@ class DomainChatbotService:
 
     def status(self) -> dict[str, Any]:
         try:
-            return get_gemini_service().build_status()
+            status = get_gemini_service().build_status()
+            status["chat_history"] = {
+                "enabled": True,
+                "max_messages": get_session_store().max_messages,
+                "storage": "memory",
+            }
+            return status
         except Exception as exc:
-            return {"configured": False, "error": str(exc)}
+            return {
+                "configured": False,
+                "error": str(exc),
+                "chat_history": {
+                    "enabled": True,
+                    "max_messages": get_session_store().max_messages,
+                    "storage": "memory",
+                },
+            }
 
     def _build_sources(self, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
         sources = []
@@ -230,6 +261,22 @@ class DomainChatbotService:
         return blocks
 
     @staticmethod
+    def _build_user_history_text(
+        prompt: str,
+        *,
+        image: GeminiMedia | None = None,
+        audio: GeminiMedia | None = None,
+    ) -> str:
+        attachments = []
+        if image is not None:
+            attachments.append(f"imagem: {image.filename or image.mime_type}")
+        if audio is not None:
+            attachments.append(f"áudio: {audio.filename or audio.mime_type}")
+        if attachments:
+            return f"{prompt} [Anexos enviados: {', '.join(attachments)}]"
+        return prompt
+
+    @staticmethod
     def _media_to_dict(media: GeminiGeneratedMedia) -> dict[str, str | None]:
         return {
             "mime_type": media.mime_type,
@@ -238,7 +285,8 @@ class DomainChatbotService:
             "description": media.description,
         }
 
-    def _error_response(self, message: str, mode: str) -> dict[str, Any]:
+    def _error_response(self, message: str, mode: str, session_id: str | None = None) -> dict[str, Any]:
+        resolved_session_id = get_session_store().normalize_session_id(session_id)
         return {
             "answer": message,
             "domain": DOMAIN_NAME,
@@ -249,4 +297,6 @@ class DomainChatbotService:
             "generated_image": None,
             "generated_audio": None,
             "next_step": "Configure o Gemini e tente novamente." if "gemini" in mode else None,
+            "session_id": resolved_session_id,
+            "history_count": len(get_session_store().get_history(resolved_session_id)),
         }

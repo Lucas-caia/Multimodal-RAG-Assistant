@@ -108,23 +108,30 @@ class GeminiService:
         *,
         prompt: str,
         context_blocks: list[str] | None = None,
+        conversation_history: list[dict[str, Any]] | None = None,
         image: GeminiMedia | None = None,
         audio: GeminiMedia | None = None,
         max_output_tokens: int = 1600,
     ) -> str:
-        """Gera resposta textual real via Gemini, usando RAG e mídias opcionais."""
+        """Gera resposta textual real via Gemini, usando RAG, histórico e mídias opcionais."""
         context_text = self._format_context(context_blocks or [])
+        history_text = self._format_history(conversation_history or [])
         user_prompt = f"""
-Pergunta do usuário:
+Histórico recente da conversa:
+{history_text}
+
+Pergunta atual do usuário:
 {prompt}
 
 Contexto recuperado da base de conhecimento:
 {context_text}
 
 Tarefa:
-Responda à pergunta dentro do domínio de Quantitative Biology. Se houver imagem ou áudio anexado,
-interprete o arquivo somente naquilo que for relevante para a pergunta. Quando usar trechos da base,
-faça referência textual às fontes como [Fonte 1], [Fonte 2] etc.
+Responda à pergunta atual dentro do domínio de Quantitative Biology. Use o histórico apenas
+para entender referências como "isso", "esse modelo", "o exemplo anterior" e continuações
+da conversa. Se houver imagem ou áudio anexado, interprete o arquivo somente naquilo que
+for relevante para a pergunta atual. Quando usar trechos da base, faça referência textual
+às fontes como [Fonte 1], [Fonte 2] etc.
 """.strip()
 
         contents: list[Any] = [user_prompt]
@@ -257,6 +264,20 @@ Mantenha a narração curta, natural e objetiva:
                 "conhecimento geral, mantendo a limitação ao domínio."
             )
         return "\n\n".join(context_blocks)
+
+    @staticmethod
+    def _format_history(conversation_history: list[dict[str, Any]]) -> str:
+        if not conversation_history:
+            return "Sem histórico anterior nesta conversa."
+
+        lines = []
+        for message in conversation_history[-10:]:
+            role = "Usuário" if message.get("role") == "user" else "Assistente"
+            content = str(message.get("content") or "").strip()
+            if content:
+                lines.append(f"{role}: {content}")
+
+        return "\n".join(lines) if lines else "Sem histórico anterior nesta conversa."
 
     @staticmethod
     def _extract_parts(response: Any) -> list[Any]:
