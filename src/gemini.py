@@ -162,6 +162,47 @@ for relevante para a pergunta atual. Quando usar trechos da base, faça referên
 
         return "O Gemini retornou uma resposta vazia. Tente reformular a pergunta."
 
+    def generate_text(
+        self,
+        *,
+        prompt: str,
+        system_instruction: str | None = None,
+        max_output_tokens: int = 1200,
+        temperature: float = 0.2,
+        response_mime_type: str | None = None,
+    ) -> str:
+        """Gera texto genérico via Gemini para serviços internos, como avaliação LLM-as-Judge."""
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": system_instruction or SYSTEM_RULES,
+            "temperature": temperature,
+            "top_p": 0.9,
+            "max_output_tokens": max_output_tokens,
+        }
+        if response_mime_type:
+            config_kwargs["response_mime_type"] = response_mime_type
+
+        try:
+            config = types.GenerateContentConfig(**config_kwargs)
+        except TypeError:
+            config_kwargs.pop("response_mime_type", None)
+            config = types.GenerateContentConfig(**config_kwargs)
+
+        response = self.client.models.generate_content(
+            model=self.text_model,
+            contents=[prompt],
+            config=config,
+        )
+        text = getattr(response, "text", None)
+        if text:
+            return text.strip()
+
+        parts = self._extract_parts(response)
+        text_parts = [getattr(part, "text", None) for part in parts if getattr(part, "text", None)]
+        if text_parts:
+            return "\n".join(text_parts).strip()
+
+        return ""
+
     def generate_image(self, *, prompt: str) -> GeminiGeneratedMedia:
         """Gera uma imagem educacional via Gemini Image e retorna base64 para o front-end."""
         image_prompt = f"""

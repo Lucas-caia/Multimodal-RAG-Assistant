@@ -93,6 +93,8 @@ export async function handleSystemButtonClick() {
 
 function buildStatusReport(status, vectorProbe) {
   const geminiConfigured = Boolean(status?.gemini?.configured);
+  const lmStudioAvailable = Boolean(status?.lm_studio?.available);
+  const lmStudioEnabled = status?.lm_studio?.enabled !== false;
   const rawCount = Number(status?.raw_files?.count || 0);
   const chunksExist = Boolean(status?.documents_chunks?.exists);
   const auditedChunksExist = Boolean(status?.audited_chunks?.exists);
@@ -100,14 +102,15 @@ function buildStatusReport(status, vectorProbe) {
   const vectorDbOk = vectorProbe ? vectorProbe.ok === true : Boolean(vectorDbStatus.ok);
   const vectorCount = Number(vectorDbStatus.count || 0);
   const reportsExist = Boolean(status?.audit_report?.exists || status?.vector_report?.exists || status?.search_evaluation_report?.exists);
+  const llmOk = geminiConfigured || lmStudioAvailable;
 
   const items = [
     {
-      name: "Gemini API",
-      ok: geminiConfigured,
-      detail: geminiConfigured
-        ? `Configurado. Texto: ${status.gemini?.text_model || "modelo padrão"}. Imagem: ${status.gemini?.image_model || "modelo padrão"}. Áudio: ${status.gemini?.tts_model || "modelo padrão"}.`
-        : status?.gemini?.error || "GEMINI_API_KEY ausente ou inválida no ambiente.",
+      name: "Provedor LLM",
+      ok: llmOk,
+      detail: llmOk
+        ? providerDetail(status, geminiConfigured, lmStudioAvailable, lmStudioEnabled)
+        : providerErrorDetail(status, lmStudioEnabled),
     },
     {
       name: "Documentos brutos",
@@ -138,7 +141,7 @@ function buildStatusReport(status, vectorProbe) {
     },
   ];
 
-  const essentialOk = geminiConfigured && rawCount > 0 && chunksExist && auditedChunksExist && vectorDbOk;
+  const essentialOk = llmOk && rawCount > 0 && chunksExist && auditedChunksExist && vectorDbOk;
   const missing = items.filter((item) => !item.ok);
 
   return {
@@ -147,6 +150,33 @@ function buildStatusReport(status, vectorProbe) {
     tooltip: buildTooltip(items, essentialOk),
     items,
   };
+}
+
+function providerDetail(status, geminiConfigured, lmStudioAvailable, lmStudioEnabled) {
+  const parts = [];
+  if (geminiConfigured) {
+    parts.push(`Gemini configurado. Modelo: ${status.gemini?.text_model || "padrão"}.`);
+  } else {
+    parts.push(`Gemini indisponível: ${status?.gemini?.error || "GEMINI_API_KEY ausente."}`);
+  }
+
+  if (!lmStudioEnabled) {
+    parts.push("LM Studio desativado por configuração.");
+  } else if (lmStudioAvailable) {
+    parts.push(`LM Studio disponível em ${status.lm_studio?.base_url || "URL local"}. Modelo: ${status.lm_studio?.model || "carregado"}.`);
+  } else {
+    parts.push(`LM Studio indisponível: ${status?.lm_studio?.error || "servidor local não respondeu."}`);
+  }
+
+  return parts.join(" ");
+}
+
+function providerErrorDetail(status, lmStudioEnabled) {
+  const geminiError = status?.gemini?.error || "GEMINI_API_KEY ausente ou inválida.";
+  const lmStudioError = lmStudioEnabled
+    ? status?.lm_studio?.error || "LM Studio não respondeu. Inicie o servidor local no LM Studio."
+    : "LM Studio desativado por configuração.";
+  return `Gemini: ${geminiError} LM Studio: ${lmStudioError}`;
 }
 
 function renderStatus(report) {

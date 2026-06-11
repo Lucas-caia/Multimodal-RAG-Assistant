@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from chatbot_service import DomainChatbotService, get_domain_collection
+from evaluation_service import EvaluationService
 from gemini import GeminiMedia
 from project_paths import (
     EVAL_DIR,
@@ -27,15 +28,15 @@ from project_paths import (
     STORAGE_DIR,
     TEMPLATES_DIR,
 )
-from schemas import ChatRequest, ChatResponse, GenerateAudioRequest, GenerateImageRequest
+from schemas import ChatRequest, ChatResponse, EvaluationRequest, EvaluationResponse, GenerateAudioRequest, GenerateImageRequest
 from semantic_search import abrir_collection, buscar_documentos_unicos
 from session_store import DEFAULT_SESSION_ID, get_session_store
 
 
 app = FastAPI(
     title="BioQuant AI Assistant",
-    description="Assistente especializado em Quantitative Biology com RAG, Gemini, entrada multimodal e geração de imagem/áudio.",
-    version="2.2.0-gemini-history",
+    description="Assistente especializado em Quantitative Biology com RAG, Gemini, entrada multimodal, avaliação e fallback via LM Studio.",
+    version="2.4.0-lmstudio-fallback",
 )
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -43,6 +44,7 @@ STATIC_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 chatbot = DomainChatbotService()
+evaluation_service = EvaluationService()
 
 DOCUMENTS_CHUNKS = PROCESSED_DIR / "documents_chunks.jsonl"
 AUDITED_CHUNKS = PROCESSED_DIR / "documents_chunks_audited.jsonl"
@@ -162,6 +164,7 @@ def _vector_database_info() -> dict:
 
 
 def _system_status_payload() -> dict:
+    llm_status = chatbot.status()
     return {
         "storage_exists": STORAGE_DIR.exists(),
         "raw_files": _raw_files_info(),
@@ -173,7 +176,9 @@ def _system_status_payload() -> dict:
         "search_evaluation_report": _file_info(SEARCH_EVAL_REPORT_JSON),
         "search_eval_queries": _file_info(SEARCH_EVAL_QUERIES_JSON),
         "vector_database": _vector_database_info(),
-        "gemini": chatbot.status(),
+        "llm": llm_status,
+        "gemini": llm_status.get("gemini", llm_status),
+        "lm_studio": llm_status.get("lm_studio", {}),
     }
 
 
@@ -310,13 +315,15 @@ async def home(request: Request):
 
 @app.get("/api/health")
 def health():
-    gemini_status = chatbot.status()
+    llm_status = chatbot.status()
     return {
         "status": "ok",
         "project": "BioQuant AI Assistant",
         "domain": "Quantitative Biology",
-        "generation_mode": "gemini",
-        "gemini_configured": gemini_status.get("configured", False),
+        "generation_mode": "gemini_with_lm_studio_fallback",
+        "gemini_configured": llm_status.get("gemini", {}).get("configured", False),
+        "lm_studio_available": llm_status.get("lm_studio", {}).get("available", False),
+        "llm_operational": llm_status.get("operational", False),
     }
 
 
@@ -329,15 +336,16 @@ def project_info():
         "front_end": "HTML/CSS/JavaScript served by FastAPI",
         "api": "FastAPI",
         "knowledge_base": "PDFs in data/raw processed into ChromaDB",
-        "current_generation_mode": "Gemini API + optional RAG context",
+        "current_generation_mode": "Gemini API + RAG, com fallback local via LM Studio",
         "main_endpoint": "POST /api/chat",
         "multimodal_endpoint": "POST /api/chat/multimodal",
         "image_generation_endpoint": "POST /api/generate/image",
         "audio_generation_endpoint": "POST /api/generate/audio",
+        "evaluation_endpoint": "POST /api/evaluate",
         "auto_repair_endpoint": "POST /api/system/repair",
         "chat_history_endpoint": "GET /api/chat/history",
         "swagger": "/docs",
-        "gemini": chatbot.status(),
+        "llm": chatbot.status(),
     }
 
 
@@ -435,6 +443,11 @@ def chat_history(session_id: str = Query(DEFAULT_SESSION_ID, max_length=80)):
 @app.delete("/api/chat/history")
 def clear_chat_history(session_id: str = Query(DEFAULT_SESSION_ID, max_length=80)):
     return get_session_store().clear(session_id)
+
+
+@app.post("/api/evaluate", response_model=EvaluationResponse)
+def evaluate_answer(payload: EvaluationRequest):
+    return evaluation_service.evaluate(payload)
 
 
 @app.post("/api/generate/image", response_model=ChatResponse)

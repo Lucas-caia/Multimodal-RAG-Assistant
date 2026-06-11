@@ -4,7 +4,8 @@ import re
 from functools import lru_cache
 from typing import Any
 
-from gemini import GeminiConfigurationError, GeminiGeneratedMedia, GeminiMedia, GeminiService
+from gemini import GeminiConfigurationError, GeminiGeneratedMedia, GeminiMedia
+from llm_service import LLMService, LLMServiceError
 from semantic_search import abrir_collection, buscar_documentos_unicos
 from session_store import DEFAULT_SESSION_ID, get_session_store
 
@@ -63,13 +64,8 @@ def get_domain_collection():
     return abrir_collection()
 
 
-@lru_cache(maxsize=1)
-def get_gemini_service() -> GeminiService:
-    return GeminiService()
-
-
 class DomainChatbotService:
-    """Serviço do chatbot: RAG + histórico de conversa + Gemini real.
+    """Serviço do chatbot: RAG + histórico + Gemini real com fallback LM Studio.
 
     O projeto usa uma conversa principal no front. O session_id serve apenas para manter
     o contexto entre turnos daquela conversa, sem implementar múltiplos chats ou login.
@@ -120,28 +116,29 @@ class DomainChatbotService:
                 rag_error = str(exc)
 
         try:
-            gemini = get_gemini_service()
-            answer = gemini.answer_with_context(
+            llm = LLMService()
+            llm_result = llm.generate_answer(
                 prompt=clean_prompt,
                 context_blocks=context_blocks,
                 conversation_history=conversation_history,
                 image=image,
                 audio=audio,
             )
+            answer = llm_result.answer
 
             generated_image = None
             generated_audio = None
 
             if generate_image:
-                generated_image = self._media_to_dict(gemini.generate_image(prompt=clean_prompt))
+                generated_image = self._media_to_dict(llm.generate_image(prompt=clean_prompt))
 
             if generate_audio:
                 audio_text = answer[:1800] if answer else clean_prompt
-                generated_audio = self._media_to_dict(gemini.generate_audio(text=audio_text))
+                generated_audio = self._media_to_dict(llm.generate_audio(text=audio_text))
 
-            mode = "gemini_rag" if sources else "gemini_no_rag"
+            mode = f"{llm_result.provider_used}_rag" if sources else f"{llm_result.provider_used}_no_rag"
             if rag_error:
-                mode = "gemini_rag_unavailable"
+                mode = f"{llm_result.provider_used}_rag_unavailable"
 
             user_history_text = self._build_user_history_text(clean_prompt, image=image, audio=audio)
             session_store.append_turn(resolved_session_id, user_history_text, answer)
@@ -159,18 +156,23 @@ class DomainChatbotService:
                 "next_step": None,
                 "session_id": resolved_session_id,
                 "history_count": history_count,
+                "provider_used": llm_result.provider_used,
+                "fallback_used": llm_result.fallback_used,
+                "provider_error": llm_result.primary_error,
             }
         except GeminiConfigurationError as exc:
             return self._error_response(str(exc), mode="gemini_not_configured", session_id=resolved_session_id)
+        except LLMServiceError as exc:
+            return self._error_response(str(exc), mode="llm_error", session_id=resolved_session_id)
         except Exception as exc:
-            return self._error_response(f"Erro ao chamar Gemini: {exc}", mode="gemini_error", session_id=resolved_session_id)
+            return self._error_response(f"Erro ao chamar os provedores de IA: {exc}", mode="llm_error", session_id=resolved_session_id)
 
     def generate_image_only(self, prompt: str) -> dict[str, Any]:
         clean_prompt = _normalize(prompt)
         if not clean_prompt:
             return self._error_response("O prompt de imagem está vazio.", mode="invalid_request")
         try:
-            media = get_gemini_service().generate_image(prompt=clean_prompt)
+            media = LLMService().generate_image(prompt=clean_prompt)
             return {
                 "answer": "Imagem gerada com sucesso pelo Gemini.",
                 "domain": DOMAIN_NAME,
@@ -183,6 +185,9 @@ class DomainChatbotService:
                 "next_step": None,
                 "session_id": None,
                 "history_count": 0,
+                "provider_used": "gemini",
+                "fallback_used": False,
+                "provider_error": None,
             }
         except GeminiConfigurationError as exc:
             return self._error_response(str(exc), mode="gemini_not_configured")
@@ -194,7 +199,7 @@ class DomainChatbotService:
         if not clean_text:
             return self._error_response("O texto para narração está vazio.", mode="invalid_request")
         try:
-            media = get_gemini_service().generate_audio(text=clean_text)
+            media = LLMService().generate_audio(text=clean_text)
             return {
                 "answer": "Áudio gerado com sucesso pelo Gemini.",
                 "domain": DOMAIN_NAME,
@@ -207,6 +212,9 @@ class DomainChatbotService:
                 "next_step": None,
                 "session_id": None,
                 "history_count": 0,
+                "provider_used": "gemini",
+                "fallback_used": False,
+                "provider_error": None,
             }
         except GeminiConfigurationError as exc:
             return self._error_response(str(exc), mode="gemini_not_configured")
@@ -214,24 +222,13 @@ class DomainChatbotService:
             return self._error_response(f"Erro ao gerar áudio no Gemini: {exc}", mode="gemini_error")
 
     def status(self) -> dict[str, Any]:
-        try:
-            status = get_gemini_service().build_status()
-            status["chat_history"] = {
-                "enabled": True,
-                "max_messages": get_session_store().max_messages,
-                "storage": "memory",
-            }
-            return status
-        except Exception as exc:
-            return {
-                "configured": False,
-                "error": str(exc),
-                "chat_history": {
-                    "enabled": True,
-                    "max_messages": get_session_store().max_messages,
-                    "storage": "memory",
-                },
-            }
+        status = LLMService().status()
+        status["chat_history"] = {
+            "enabled": True,
+            "max_messages": get_session_store().max_messages,
+            "storage": "memory",
+        }
+        return status
 
     def _build_sources(self, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
         sources = []
@@ -299,4 +296,7 @@ class DomainChatbotService:
             "next_step": "Configure o Gemini e tente novamente." if "gemini" in mode else None,
             "session_id": resolved_session_id,
             "history_count": len(get_session_store().get_history(resolved_session_id)),
+            "provider_used": None,
+            "fallback_used": False,
+            "provider_error": message,
         }
