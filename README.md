@@ -17,16 +17,6 @@ Assistente de IA para **Quantitative Biology** com FastAPI, RAG com ChromaDB, Ge
 
 Crie o arquivo `.env`:
 
-```bash
-cp .env.example .env
-```
-
-No Windows PowerShell:
-
-```powershell
-copy .env.example .env
-```
-
 Preencha:
 
 ```env
