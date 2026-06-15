@@ -6,8 +6,6 @@ from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
-    """Entrada textual do chatbot. Para imagem/áudio, use /api/chat/multimodal."""
-
     prompt: str = Field(
         ...,
         min_length=2,
