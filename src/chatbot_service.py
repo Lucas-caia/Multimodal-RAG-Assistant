@@ -65,12 +65,6 @@ def get_domain_collection():
 
 
 class DomainChatbotService:
-    """Serviço do chatbot: RAG + histórico + Gemini real com fallback LM Studio.
-
-    O projeto usa uma conversa principal no front. O session_id serve apenas para manter
-    o contexto entre turnos daquela conversa, sem implementar múltiplos chats ou login.
-    """
-
     def generate_response(
         self,
         prompt: str,

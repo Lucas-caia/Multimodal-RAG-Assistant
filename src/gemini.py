@@ -9,21 +9,18 @@ from typing import Any
 
 try:
     from dotenv import load_dotenv
-except Exception:  # pragma: no cover - opcional em produção
+except Exception:  
     load_dotenv = None
 
 try:
     from google import genai
     from google.genai import types
-except Exception:  # pragma: no cover - tratado em runtime com mensagem clara
+except Exception:
     genai = None
     types = None
 
 
 DOMAIN_NAME = "Quantitative Biology"
-
-# Todas as regras centrais do Gemini ficam concentradas aqui, como solicitado.
-# O restante do projeto chama este serviço e não precisa conhecer os prompts internos.
 SYSTEM_RULES = f"""
 Você é o BioQuant AI Assistant, um assistente acadêmico especializado em {DOMAIN_NAME}.
 
@@ -154,7 +151,6 @@ for relevante para a pergunta atual. Quando usar trechos da base, faça referên
         if text:
             return text.strip()
 
-        # Fallback defensivo para versões do SDK que não populam response.text.
         parts = self._extract_parts(response)
         text_parts = [getattr(part, "text", None) for part in parts if getattr(part, "text", None)]
         if text_parts:
@@ -228,7 +224,6 @@ Pedido do usuário: {prompt}
                     description="Imagem educacional gerada pelo Gemini.",
                 )
 
-        # Algumas versões do SDK expõem part.as_image(), mas não inline_data diretamente.
         for part in self._extract_parts(response):
             as_image = getattr(part, "as_image", None)
             if callable(as_image):

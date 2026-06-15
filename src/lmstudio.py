@@ -33,12 +33,6 @@ class LMStudioStatus:
 
 
 class LMStudioService:
-    """Fallback local usando o servidor OpenAI-compatible do LM Studio.
-
-    Configure o LM Studio para iniciar o servidor local e coloque a URL no .env.
-    Exemplo no host usando Docker: LM_STUDIO_BASE_URL=http://host.docker.internal:1234/v1
-    """
-
     def __init__(self) -> None:
         self.enabled = os.getenv("LM_STUDIO_ENABLED", "true").lower() not in {"0", "false", "no", "off"}
         self.base_url = self._normalize_base_url(os.getenv("LM_STUDIO_BASE_URL", "http://localhost:1234/v1"))

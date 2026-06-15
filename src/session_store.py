@@ -27,13 +27,6 @@ class ChatHistoryMessage:
 
 
 class InMemorySessionStore:
-    """Histórico simples em memória para uma conversa ativa por navegador.
-
-    O projeto não possui login, registro nem lista de conversas. Por isso, o front mantém
-    um único session_id local e o backend usa este store apenas para preservar contexto
-    entre turnos da mesma conversa.
-    """
-
     def __init__(
         self,
         *,
