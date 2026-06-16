@@ -31,8 +31,6 @@ def get_lmstudio_service() -> LMStudioService:
 
 
 class LLMService:
-    """Orquestra Gemini como principal e LM Studio como fallback local."""
-
     def generate_answer(
         self,
         *,

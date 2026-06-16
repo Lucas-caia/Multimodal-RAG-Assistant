@@ -47,8 +47,6 @@ Regras obrigatórias:
 
 @dataclass
 class GeminiMedia:
-    """Representa um arquivo enviado pelo front-end e repassado ao Gemini."""
-
     data: bytes
     mime_type: str
     filename: str | None = None
@@ -56,8 +54,6 @@ class GeminiMedia:
 
 @dataclass
 class GeminiGeneratedMedia:
-    """Mídia gerada para retorno JSON ao front-end."""
-
     mime_type: str
     data_base64: str
     filename: str
